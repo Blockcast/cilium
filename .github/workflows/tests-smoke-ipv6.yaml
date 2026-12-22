@@ -57,9 +57,7 @@ env:
 jobs:
   commit-status-start:
     name: Commit Status Start
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     steps:
       - name: Set initial commit status
         uses: cilium/cilium/.github/actions/set-commit-status@main # main
@@ -69,9 +67,7 @@ jobs:
   conformance-test-ipv6:
     env:
       job_name: "Conformance Smoke Test with IPv6"
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     name: Installation and Conformance Test (ipv6)
     steps:
       - name: Collect Workflow Telemetry

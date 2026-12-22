@@ -47,9 +47,7 @@ jobs:
   build-and-push:
     timeout-minutes: 60
     name: Build and Push Cilium Image
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout Source Code
         uses: actions/checkout@v4
