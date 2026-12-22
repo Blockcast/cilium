@@ -13,7 +13,7 @@ runs:
                 --threshold 50m \
                 -- /mnt
         echo "# Usage for /var/lib/docker/volumes"
-        if [ -d /var/lib/docker/volumes ]; then
+        if sudo test -d /var/lib/docker/volumes; then
           sudo du --human-readable \
                   --dereference \
                   --threshold 50m \
@@ -72,7 +72,7 @@ runs:
                 --threshold 50m \
                 -- /mnt
         echo "# Usage for /var/lib/docker/volumes"
-        if [ -d /var/lib/docker/volumes ]; then
+        if sudo test -d /var/lib/docker/volumes; then
           sudo du --human-readable \
                   --dereference \
                   --threshold 50m \
