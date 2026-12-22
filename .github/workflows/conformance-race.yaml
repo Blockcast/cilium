@@ -98,6 +98,7 @@ jobs:
   conformance-ginkgo-race:
     name: Conformance Ginkgo with Race Detection
     needs: prepare-extra-args
+    if: ${{ vars.PUBLIC_NESTED_KVM_RUNNER_ENABLED == 'true' }}
     uses: ./.github/workflows/conformance-ginkgo.yaml
     secrets: inherit
     with:
