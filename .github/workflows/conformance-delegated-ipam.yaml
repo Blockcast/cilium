@@ -66,9 +66,7 @@ jobs:
   echo-inputs:
     if: ${{ github.event_name == 'workflow_dispatch' }}
     name: Echo Workflow Dispatch Inputs
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     steps:
       - name: Echo Workflow Dispatch Inputs
         run: |
@@ -76,9 +74,7 @@ jobs:
 
   commit-status-start:
     name: Commit Status Start
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     steps:
       - name: Set initial commit status
         uses: cilium/cilium/.github/actions/set-commit-status@main # main
@@ -89,9 +85,7 @@ jobs:
     name: Install and Connectivity Test
     env:
       job_name: "Install and Connectivity Test"
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
       fail-fast: false

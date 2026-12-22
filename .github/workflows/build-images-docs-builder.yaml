@@ -28,9 +28,7 @@ jobs:
     name: Build and Push Image
     if: >-
       (github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment:
       name: docs-builder
@@ -111,9 +109,7 @@ jobs:
       (
         needs.build-and-push.outputs.digest
       )
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Checkout base branch (trusted)
@@ -165,9 +161,7 @@ jobs:
     needs: [build-and-push, prepare-update]
     if: >-
       (github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment:
       name: docs-builder
@@ -215,9 +209,7 @@ jobs:
       (
         needs.build-and-push.outputs.digest
       )
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Checkout base branch (trusted)

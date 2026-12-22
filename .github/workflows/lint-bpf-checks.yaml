@@ -22,9 +22,7 @@ jobs:
       github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository
     name: Deduce required tests from code changes
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     outputs:
       bpf-tree: ${{ steps.changes.outputs.bpf-tree }}
       coccinelle: ${{ steps.changes.outputs.coccinelle }}
@@ -63,9 +61,7 @@ jobs:
 
   checkpatch:
     name: Check Patch
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     if: >-
       (github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository) &&
@@ -111,9 +107,7 @@ jobs:
         needs.check_changes.outputs.bpf-tree == 'true' || needs.check_changes.outputs.coccinelle == 'true' || needs.check_changes.outputs.workflow-description == 'true'
       )
     name: Run coccicheck
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -140,9 +134,7 @@ jobs:
         needs.check_changes.outputs.bpf-tree == 'true' || needs.check_changes.outputs.workflow-description == 'true'
       )
     name: Build Datapath
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -168,9 +160,7 @@ jobs:
       # GitHub doesn't provide a way to retrieve the name of a job, so we have
       # to repeated it here.
       job_name: "bpf_tests"
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2

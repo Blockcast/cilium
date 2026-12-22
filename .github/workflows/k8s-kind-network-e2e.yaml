@@ -53,9 +53,7 @@ env:
 jobs:
   commit-status-start:
     name: Commit Status Start
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     steps:
       - name: Set initial commit status
         uses: cilium/cilium/.github/actions/set-commit-status@main # main
@@ -64,9 +62,7 @@ jobs:
 
   kubernetes-e2e:
     name: K8s Network E2E tests
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
       fail-fast: false

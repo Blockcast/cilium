@@ -43,9 +43,7 @@ jobs:
     name: Build and Push Images
     if: >-
       (github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     # GH-46482: Lint checks action is broken, skip dependency for now.
     #needs: wait-for-base-images
     strategy:
@@ -387,9 +385,7 @@ jobs:
         always()
       )
     name: Display Digests
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     needs: build-and-push-prs
     steps:
       - name: Downloading Image Digests
@@ -413,9 +409,7 @@ jobs:
     # Avoid running the "Trigger CI from renovate PRs" environment if we don't need to.
     name: Pre-Comment
     needs: build-and-push-prs
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     if: >-
       (github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository) &&
       (
@@ -430,9 +424,7 @@ jobs:
 
   comment:
     name: Post test comment for Renovate PRs after images built
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     needs: pre-comment
     environment:
       name: "Trigger CI from renovate PRs"

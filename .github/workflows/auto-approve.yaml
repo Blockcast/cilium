@@ -9,9 +9,7 @@ jobs:
   pre-approve:
     # Avoid running the 'auto-approve' environment if we don't need to.
     name: Pre-Approve
-    runs-on:
-      group: default-tools
-      labels: arc-light
+    runs-on: ubuntu-24.04
     permissions: {}
     if: >-
       (github.event_name != 'pull_request' ||
@@ -35,9 +33,7 @@ jobs:
     environment:
       name: auto-approve
       deployment: false
-    runs-on:
-      group: default-tools
-      labels: arc-light
+    runs-on: ubuntu-24.04
     permissions: {}
     steps:
     - name: Debug

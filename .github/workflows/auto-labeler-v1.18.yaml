@@ -20,9 +20,7 @@ jobs:
         (github.event.pull_request.author_association != 'MEMBER')
         )
       )
-    runs-on:
-      group: default-tools
-      labels: arc-light
+    runs-on: ubuntu-24.04
     name: External Contributions
     permissions:
       pull-requests: write
@@ -90,9 +88,7 @@ jobs:
       pull-requests: write
     if: >-
       (github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on:
-      group: default-tools
-      labels: arc-light
+    runs-on: ubuntu-24.04
     steps:
     - name: Label The PR
       uses: actions/labeler@f27b608878404679385c85cfa523b85ccb86e213 # v6.1.0
