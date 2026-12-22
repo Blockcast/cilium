@@ -223,4 +223,4 @@ jobs:
     with:
       context-ref: ${{ inputs.context-ref || github.sha }}
       sha: ${{ inputs.SHA || github.sha }}
-      success: ${{ needs.conformance-test-ipv6.result != 'failure' }}
+      success: ${{ needs.conformance-test-ipv6.result == 'success' }}
