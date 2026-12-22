@@ -78,5 +78,5 @@ jobs:
         # store the failure rate of the workflow on OpenSearch, instead of
         # marking it as successful.
         run: |
-          echo "::error::Workflow failed because one or more jobs failed"
+          echo "::error::Workflow failed because one or more jobs failed, were cancelled or did not run. Nested-KVM test jobs are skipped unless the PUBLIC_NESTED_KVM_RUNNER_ENABLED repository variable is 'true'."
           exit 1
