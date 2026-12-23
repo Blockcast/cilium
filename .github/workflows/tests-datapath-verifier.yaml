@@ -271,6 +271,14 @@ jobs:
           path: ${{ steps.vm-host.outputs.dir }}/datapath-verifier
           retention-days: 5
 
+      # The VM writes here as root, so the runner's own temp cleanup cannot remove it.
+      - name: Remove the VM directory
+        if: ${{ always() }}
+        shell: bash
+        env:
+          VM_DIR: ${{ steps.vm-host.outputs.dir }}
+        run: sudo rm -rf -- "$VM_DIR"
+
   merge-and-diff:
     name: Merge & Diff
     needs: setup-and-test
