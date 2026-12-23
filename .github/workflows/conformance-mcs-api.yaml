@@ -171,6 +171,11 @@ jobs:
           sparse-checkout: |
             install/kubernetes/cilium
 
+      # helm follows symlinks in a chart, so a committed one can pull a runner file into the release.
+      - name: Remove symlinks from the PR checkout
+        shell: bash
+        run: sudo find untrusted ! -type d ! -type f -delete
+
       - name: Generate Kind configuration files
         run: |
           PODCIDR=10.242.0.0/16 \
