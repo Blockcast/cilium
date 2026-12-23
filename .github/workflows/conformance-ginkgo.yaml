@@ -359,6 +359,8 @@ jobs:
         uses: cilium/cilium-cli@e391e739db83a8b888ecf18786af6853c51a0c58 # v0.19.5
         with:
           skip-build: ${{ env.CILIUM_CLI_SKIP_BUILD }}
+          # Never build from ./untrusted.
+          local-path: ./cilium-cli
           image-repo: ${{ env.CILIUM_CLI_IMAGE_REPO }}
           image-tag: ${{ needs.setup-vars.outputs.SHA }}
           repository: ${{ env.CILIUM_CLI_RELEASE_REPO }}
