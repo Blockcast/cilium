@@ -27,9 +27,7 @@ jobs:
     name: "Summary Report"
     env:
       job_name: "Summary Report"
-    runs-on:
-      group: default-tools
-      labels: arc-light
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout context ref (trusted)
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -84,9 +82,7 @@ jobs:
     if: ${{ always() }}
     name: Commit Status Final
     needs: summary_report
-    runs-on:
-      group: default-tools
-      labels: arc-light
+    runs-on: ubuntu-24.04
     steps:
       - name: Set final commit status
         uses: cilium/cilium/.github/actions/set-commit-status@main # main

@@ -22,9 +22,7 @@ jobs:
   merge-upload:
     if: ${{ always() }}
     name: Merge and Upload Artifacts
-    runs-on:
-      group: default-tools
-      labels: arc-light
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       actions: read
@@ -53,9 +51,7 @@ jobs:
   commit-status-final:
     if: ${{ always() }}
     name: Commit Status Final
-    runs-on:
-      group: default-tools
-      labels: arc-light
+    runs-on: ubuntu-24.04
     permissions:
       statuses: write
     steps:
@@ -68,9 +64,7 @@ jobs:
   fail-workflow:
     if: ${{ inputs.success == false }}
     name: Fail job if result is failure
-    runs-on:
-      group: default-tools
-      labels: arc-light
+    runs-on: ubuntu-24.04
     steps:
       - name: Fail job if result is failure
         # Besides reporting in the commit SHA if the test was or not successful,

@@ -77,9 +77,7 @@ jobs:
   echo-inputs:
     if: ${{ github.event_name == 'workflow_dispatch' }}
     name: Echo Workflow Dispatch Inputs
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     steps:
       - name: Echo Workflow Dispatch Inputs
         run: |
@@ -87,9 +85,7 @@ jobs:
 
   config:
     name: Config
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     outputs:
       # Re-export the workflow-level QUARANTINE_NETKIT env so it can be consumed
       # from `with:` inputs and the status gate via needs.config.outputs.
@@ -101,9 +97,7 @@ jobs:
 
   commit-status-start:
     name: Commit Status Start
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     steps:
       - name: Set initial commit status
         uses: cilium/cilium/.github/actions/set-commit-status@main # main
@@ -112,9 +106,7 @@ jobs:
 
   wait-for-images:
     name: Wait for images
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - name: Checkout context ref (trusted)
@@ -221,9 +213,7 @@ jobs:
     name: Quarantine Warning
     if: ${{ always() && needs.config.outputs.quarantine_netkit == 'true' && (needs.conformance-eks-kpr-netkit.result == 'failure' || needs.conformance-eks-kpr-netkit-l2.result == 'failure') }}
     needs: [config, conformance-eks-kpr-netkit, conformance-eks-kpr-netkit-l2]
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     steps:
       - name: Warn on quarantined netkit failure
         run: |
