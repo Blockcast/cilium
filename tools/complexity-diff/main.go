@@ -482,6 +482,8 @@ func loadRecords(path string) (map[string]verifierComplexityRecord, error) {
 		}
 		// The input may come from another revision of the loader test. A renamed
 		// key would otherwise decode as zero and pass the limit checks.
+		// Rename a key in two steps: accept both names first, then require only
+		// the new one once the base branch emits it.
 		for _, key := range []string{"kernel", "collection", "build", "load", "program", "insns_processed", "stack_depth", "map_count"} {
 			if _, ok := keys[key]; !ok {
 				return nil, fmt.Errorf("%s: record %d has no %q", path, i, key)
