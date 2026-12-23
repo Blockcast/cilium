@@ -353,13 +353,17 @@ jobs:
         with:
           ref: ${{ inputs.SHA || github.sha }}
           persist-credentials: false
-          path: untrusted
+          path: untrusted-checkout
 
-      # PR code can commit a symlink, or create one from a VM that mounts untrusted/. No step needs one,
-      # so delete them all: a check that resolves a link can disagree with the step that later follows it.
-      - name: Remove symlinks from the PR checkout
+      # checkout's post step runs git on the host in the path it checked out to. The VM mounts untrusted/
+      # and could set core.fsmonitor in its .git/config, so move the checkout away from that path.
+      # PR code can also commit a symlink, or create one from the VM. No step needs one, so delete them all:
+      # a check that resolves a link can disagree with the step that later follows it.
+      - name: Move the PR checkout and remove its symlinks
         shell: bash
-        run: sudo find untrusted ! -type d ! -type f -delete
+        run: |
+          mv -T untrusted-checkout untrusted
+          sudo find untrusted ! -type d ! -type f -delete
 
       - name: Install cilium-cli
         uses: cilium/cilium-cli@e391e739db83a8b888ecf18786af6853c51a0c58 # v0.19.5
@@ -570,9 +574,9 @@ jobs:
             basename_file=$(basename "$file")
             suffix="${basename_file#feature-status-}"
             new_filename="features-tested-${{ env.job_name }}-${suffix}"
-            # Truncate filename to 250 characters max
+            # Truncate filename to 250 characters max, keeping the .json the upload glob matches
             if [ ${#new_filename} -gt 250 ]; then
-              new_filename="${new_filename:0:250}"
+              new_filename="${new_filename:0:245}.json"
             fi
             # Check if file already exists and fail if it does
             if [ -f "../${new_filename}" ]; then
