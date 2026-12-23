@@ -355,6 +355,9 @@ jobs:
           persist-credentials: false
           path: untrusted
 
+      - name: Remove symlinks that leave the PR checkout
+        uses: ./.github/actions/remove-escaping-symlinks
+
       - name: Install cilium-cli
         uses: cilium/cilium-cli@e391e739db83a8b888ecf18786af6853c51a0c58 # v0.19.5
         with:
@@ -416,6 +419,10 @@ jobs:
               ./contrib/scripts/kind.sh "" 1 "" "${{ matrix.kube-image }}" "iptables" "${{ matrix.ip-family }}"
             fi
             git config --add safe.directory /cilium
+
+      # kind.sh above is PR code with write access to untrusted/.
+      - name: Remove symlinks that leave the PR checkout
+        uses: ./.github/actions/remove-escaping-symlinks
 
       # Load Ginkgo build from GitHub
       - name: Load ${{ matrix.name }} Ginkgo build from GitHub
@@ -534,6 +541,11 @@ jobs:
             cd /host
             kubectl get pods --all-namespaces -o wide
             tar -zcf "test_results-${{ env.job_name }}.tar.gz" /host/test/test_results
+
+      # The tests above are PR code with write access to untrusted/.
+      - name: Remove symlinks that leave the PR checkout
+        if: ${{ always() && steps.run-tests.outcome != 'skipped' }}
+        uses: ./.github/actions/remove-escaping-symlinks
 
       - name: Fetch tested features
         if: ${{ always() && steps.run-tests.outcome != 'skipped' }}

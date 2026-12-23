@@ -1,0 +1,20 @@
+name: Remove escaping symlinks
+
+description: Removes every symlink under untrusted/ that resolves outside it, so host steps cannot read or write through one.
+
+runs:
+  using: composite
+  steps:
+    # PR code can commit such a link, or create one from a VM that mounts untrusted/.
+    # shortcut: a VM process still running can recreate a link afterwards; stop the VM before host steps to close that.
+    - shell: bash
+      run: |
+        sudo find untrusted -type l -exec bash -ec '
+          root=$(realpath -- untrusted)
+          for link; do
+            case "$(realpath -m -- "$link")" in
+              "$root"/*) ;;
+              *) printf "::warning::removing symlink that leaves the checkout: %q\n" "$link"; rm -f -- "$link" ;;
+            esac
+          done
+        ' bash {} +
