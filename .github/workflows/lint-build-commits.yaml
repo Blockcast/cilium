@@ -30,9 +30,7 @@ jobs:
       github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository
     name: Compute variables
-    runs-on:
-      group: default-tools
-      labels: arc-light
+    runs-on: ubuntu-24.04
     outputs:
       commits: ${{ steps.commits.outputs.commits }}
       head-commit: ${{ steps.commits.outputs.head-commit }}
@@ -95,9 +93,7 @@ jobs:
       github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository
     name: Check if cilium builds for every commit
-    runs-on:
-      group: default-tools
-      labels: arc-light
+    runs-on: ubuntu-24.04
     needs: [compute-vars]
     timeout-minutes: 180
     steps:
@@ -186,9 +182,7 @@ jobs:
       github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository
     name: Check if hubble-cli builds for every commit
-    runs-on:
-      group: default-tools
-      labels: arc-light
+    runs-on: ubuntu-24.04
     needs: [compute-vars]
     timeout-minutes: 180
     steps:
@@ -280,9 +274,7 @@ jobs:
 
   build-commits-bpf:
     name: Check if bpf builds for every commit
-    runs-on:
-      group: default-tools
-      labels: arc-light
+    runs-on: ubuntu-24.04
     needs: [compute-vars]
     # Runs only if code under bpf/ is changed.
     if: >-
@@ -380,9 +372,7 @@ jobs:
 
   build-commits-test:
     name: Check if test builds for every commit
-    runs-on:
-      group: default-tools
-      labels: arc-light
+    runs-on: ubuntu-24.04
     needs: [compute-vars]
     # Runs only if code under test/ is changed.
     if: >-

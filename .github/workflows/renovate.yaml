@@ -16,9 +16,7 @@ on:
 jobs:
   renovate:
     name: Run self-hosted Renovate
-    runs-on:
-      group: default-tools
-      labels: arc-light
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:

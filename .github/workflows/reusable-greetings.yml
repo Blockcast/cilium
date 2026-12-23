@@ -46,9 +46,7 @@ permissions:
 
 jobs:
   greeting:
-    runs-on:
-      group: default-tools
-      labels: arc-light
+    runs-on: ubuntu-24.04
     permissions:
       issues: write
       pull-requests: write

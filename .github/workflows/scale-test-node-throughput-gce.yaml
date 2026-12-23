@@ -45,9 +45,7 @@ env:
 
 jobs:
   install-and-scaletest:
-    runs-on:
-      group: default-tools
-      labels: arc-dind
+    runs-on: ubuntu-24.04
     name: Install and Scale Test
     timeout-minutes: 120
     env:
