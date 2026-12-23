@@ -388,6 +388,14 @@ jobs:
         with:
           junit-directory: "cilium-junits"
 
+      # The VM writes here as root, so the runner's own temp cleanup cannot remove it.
+      - name: Remove the VM directory
+        if: ${{ always() }}
+        shell: bash
+        env:
+          VM_DIR: ${{ steps.vm-host.outputs.dir }}
+        run: sudo rm -rf -- "$VM_DIR"
+
   merge-upload:
     if: ${{ always() && needs.setup-and-test.result != 'skipped' }}
     name: Merge and Upload Artifacts
