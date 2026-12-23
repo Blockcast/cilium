@@ -61,8 +61,8 @@ runs:
       run: |
         dir="$(mktemp -d "$RUNNER_TEMP/vm-host.XXXXXX")"
         chmod 755 "$dir"
-        cp -r --parents contrib/scripts/kind.sh contrib/scripts/kind-kubelet.conf test/bpf \
-          .github/actions/bpftrace/scripts ${{ inputs.kind-config }} "$dir"
+        cp -r --parents contrib/scripts/kind.sh contrib/scripts/kind-kubelet.conf contrib/scripts/kind-setup-dns.sh \
+          test/bpf .github/actions/bpftrace/scripts ${{ inputs.kind-config }} "$dir"
         echo "dir=$dir" >> "$GITHUB_OUTPUT"
 
     - name: Provision LVH VMs
