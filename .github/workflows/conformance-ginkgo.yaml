@@ -425,9 +425,12 @@ jobs:
             git config --add safe.directory /cilium
 
       # kind.sh above is PR code with write access to untrusted/.
+      # The VM can remove entries mid-walk: the flag covers files and links, the second pass directories.
       - name: Remove symlinks from the PR checkout
         shell: bash
-        run: sudo find untrusted ! -type d ! -type f -delete
+        run: |
+          clean() { sudo find untrusted -ignore_readdir_race ! -type d ! -type f -delete; }
+          clean || clean
 
       # Load Ginkgo build from GitHub
       - name: Load ${{ matrix.name }} Ginkgo build from GitHub
@@ -548,11 +551,14 @@ jobs:
             tar -zcf "test_results-${{ env.job_name }}.tar.gz" /host/test/test_results
 
       # The tests above are PR code with write access to untrusted/.
+      # Two passes for the same mid-walk race as above; a persistent error still fails the step.
       - name: Remove symlinks from the PR checkout
         id: remove-symlinks
         if: ${{ always() && steps.run-tests.outcome != 'skipped' }}
         shell: bash
-        run: sudo find untrusted ! -type d ! -type f -delete
+        run: |
+          clean() { sudo find untrusted -ignore_readdir_race ! -type d ! -type f -delete; }
+          clean || clean
 
       - name: Fetch tested features
         if: ${{ always() && steps.remove-symlinks.outcome == 'success' }}
