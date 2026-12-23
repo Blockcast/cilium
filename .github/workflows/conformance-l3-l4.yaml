@@ -102,6 +102,7 @@ jobs:
   tests-e2e-upgrade:
     name: E2E Upgrade with L3-L4 Tests
     needs: wait-for-images
+    if: ${{ vars.PUBLIC_NESTED_KVM_RUNNER_ENABLED == 'true' }}
     uses: ./.github/workflows/tests-e2e-upgrade.yaml
     secrets: inherit
     with:

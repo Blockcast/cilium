@@ -378,4 +378,9 @@ jobs:
         uses: cilium/cilium/.github/actions/set-commit-status@main # main
         with:
           sha: ${{ inputs.SHA || github.sha }}
-          status: ${{ (needs.setup-and-test.result == 'success' || needs.setup-and-test.result == 'skipped') && 'success' || 'failure' }}
+          status: ${{ needs.setup-and-test.result == 'success' && 'success' || 'failure' }}
+      - name: Fail the run if the tests did not succeed
+        if: ${{ needs.setup-and-test.result != 'success' }}
+        run: |
+          echo "::error::setup-and-test result: ${{ needs.setup-and-test.result }}. 'skipped' means no test ran: it needs the PUBLIC_NESTED_KVM_RUNNER_ENABLED repository variable set to 'true'."
+          exit 1
