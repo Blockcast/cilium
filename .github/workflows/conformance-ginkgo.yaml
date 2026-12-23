@@ -369,6 +369,8 @@ jobs:
       - name: Copy cilium-cli for the VM
         shell: bash
         run: |
+          # The checkout can commit a symlink here; cp would follow it.
+          rm -f untrusted/cilium-cli-bin
           cp /usr/local/bin/cilium "untrusted/cilium-cli-bin"
 
       - name: Install helm
