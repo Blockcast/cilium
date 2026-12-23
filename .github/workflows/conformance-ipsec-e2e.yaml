@@ -328,6 +328,12 @@ jobs:
           sparse-checkout: |
             install/kubernetes/cilium
 
+      # helm follows symlinks in a chart, so a committed one can pull a runner file into the release.
+      - name: Remove symlinks from the PR checkout
+        if: ${{ steps.cilium-config.outputs.skip != 'true' }}
+        shell: bash
+        run: sudo find untrusted ! -type d ! -type f -delete
+
       - name: Install Cilium
         if: ${{ steps.cilium-config.outputs.skip != 'true' }}
         id: install-cilium

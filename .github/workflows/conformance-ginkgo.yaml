@@ -357,7 +357,6 @@ jobs:
 
       # PR code can commit a symlink, or create one from a VM that mounts untrusted/. No step needs one,
       # so delete them all: a check that resolves a link can disagree with the step that later follows it.
-      # shortcut: a VM process still running can recreate one afterwards; stop the VM before host steps to close that.
       - name: Remove symlinks from the PR checkout
         shell: bash
         run: sudo find untrusted ! -type d ! -type f -delete
@@ -407,31 +406,6 @@ jobs:
             mv /host/helm /usr/bin
             cp /host/cilium-cli-bin /usr/bin/cilium-cli
 
-      - name: Provision kind
-        timeout-minutes: 5
-        uses: cilium/little-vm-helper@5ae749011735fd77f30f38add52f1a53a5568671 # v0.0.30
-        with:
-          provision: 'false'
-          cmd: |
-            cd /host/
-            if [[ "${{ matrix.kernel-type }}" == latest ]]; then
-              ./contrib/scripts/kind.sh "" 2 "" "${{ matrix.kube-image }}" "none" "${{ matrix.ip-family }}"
-              kubectl label node kind-worker2 cilium.io/ci-node=kind-worker2
-              # Avoid re-labeling this node by setting "node-role.kubernetes.io/controlplane"
-              kubectl label node kind-worker2 node-role.kubernetes.io/controlplane=
-            else
-              ./contrib/scripts/kind.sh "" 1 "" "${{ matrix.kube-image }}" "iptables" "${{ matrix.ip-family }}"
-            fi
-            git config --add safe.directory /cilium
-
-      # kind.sh above is PR code with write access to untrusted/.
-      # The VM can remove or rename entries mid-walk: the error triggers a second pass.
-      - name: Remove symlinks from the PR checkout
-        shell: bash
-        run: |
-          clean() { sudo find untrusted ! -type d ! -type f -delete; }
-          clean || clean
-
       # Load Ginkgo build from GitHub
       - name: Load ${{ matrix.name }} Ginkgo build from GitHub
         uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
@@ -479,6 +453,25 @@ jobs:
         run: |
           cd untrusted/test/
           tar -xf /tmp/.ginkgo-build/test.tgz
+
+      # kind.sh is PR code with write access to untrusted/, so no host step may use untrusted/ between
+      # here and "Stop the VM".
+      - name: Provision kind
+        timeout-minutes: 5
+        uses: cilium/little-vm-helper@5ae749011735fd77f30f38add52f1a53a5568671 # v0.0.30
+        with:
+          provision: 'false'
+          cmd: |
+            cd /host/
+            if [[ "${{ matrix.kernel-type }}" == latest ]]; then
+              ./contrib/scripts/kind.sh "" 2 "" "${{ matrix.kube-image }}" "none" "${{ matrix.ip-family }}"
+              kubectl label node kind-worker2 cilium.io/ci-node=kind-worker2
+              # Avoid re-labeling this node by setting "node-role.kubernetes.io/controlplane"
+              kubectl label node kind-worker2 node-role.kubernetes.io/controlplane=
+            else
+              ./contrib/scripts/kind.sh "" 1 "" "${{ matrix.kube-image }}" "iptables" "${{ matrix.ip-family }}"
+            fi
+            git config --add safe.directory /cilium
 
       - name: Run tests
         id: run-tests
@@ -550,23 +543,30 @@ jobs:
             kubectl get pods --all-namespaces -o wide
             tar -zcf "test_results-${{ env.job_name }}.tar.gz" /host/test/test_results
 
-      # The tests above are PR code with write access to untrusted/.
-      # Two passes for the same mid-walk race as above; a second error fails the step.
-      - name: Remove symlinks from the PR checkout
-        id: remove-symlinks
-        if: ${{ always() && steps.run-tests.outcome != 'skipped' }}
+      # Nothing below needs the VM. Kill it first, or a process in it can recreate a link after the
+      # cleanup. A miss is fine only if no QEMU is left (the VM already exited); otherwise fail, which
+      # skips the reads of untrusted/.
+      - name: Stop the VM and remove symlinks from the PR checkout
+        id: stop-vm
+        if: ${{ always() && steps.provision-vh-vms.outcome == 'success' }}
         shell: bash
         run: |
-          clean() { sudo find untrusted ! -type d ! -type f -delete; }
-          clean || clean
+          # [/] keeps the pattern from matching the sudo process that carries it.
+          vm='id=host_id,path=untrusted[/],'
+          # Not `|| ! pgrep`: bash -e ignores a failing `!` command.
+          sudo pkill -KILL -f "$vm" || if pgrep qemu-system; then exit 1; fi
+          for _ in {1..30}; do pgrep -f "$vm" >/dev/null || break; sleep 1; done
+          if pgrep -f "$vm"; then exit 1; fi
+          sudo find untrusted ! -type d ! -type f -delete
 
       - name: Fetch tested features
-        if: ${{ always() && steps.remove-symlinks.outcome == 'success' }}
+        if: ${{ always() && steps.run-tests.outcome != 'skipped' && steps.stop-vm.outcome == 'success' }}
         shell: bash
         run: |
           cd untrusted
           sudo chown $USER:$USER -R ./test
-          find . -type f -iname 'feature-status-*.json' | while IFS= read -r file; do
+          # NUL-delimited: a newline in a PR directory name must not yield a path outside untrusted/.
+          find . -type f -iname 'feature-status-*.json' -print0 | while IFS= read -r -d '' file; do
             basename_file=$(basename "$file")
             suffix="${basename_file#feature-status-}"
             new_filename="features-tested-${{ env.job_name }}-${suffix}"
@@ -575,15 +575,16 @@ jobs:
               new_filename="${new_filename:0:250}"
             fi
             # Check if file already exists and fail if it does
-            if [ -f "./${new_filename}" ]; then
-              echo "Error: File ./${new_filename} already exists. Aborting to prevent overwrite."
+            if [ -f "../${new_filename}" ]; then
+              echo "Error: File ../${new_filename} already exists. Aborting to prevent overwrite."
               exit 1
             fi
-            mv "$file" "./${new_filename}"
+            # Uploaded from the workspace root by post-logic.
+            mv "$file" "../${new_filename}"
           done
 
       - name: Fetch JUnits
-        if: ${{ always() && steps.remove-symlinks.outcome == 'success' }}
+        if: ${{ always() && steps.run-tests.outcome != 'skipped' && steps.stop-vm.outcome == 'success' }}
         shell: bash
         run: |
           mkdir -p cilium-junits
@@ -592,13 +593,14 @@ jobs:
           for filename in *.xml; do cp "${filename}" "../../cilium-junits/${junit_filename}"; done;
 
       - name: Upload artifacts
-        if: ${{ !success() }}
+        # upload-artifact follows symlinks, so only read untrusted/ after the cleanup.
+        if: ${{ !success() && steps.stop-vm.outcome == 'success' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: cilium-sysdumps-bugtool-${{ matrix.k8s-version }}-${{matrix.focus}}
           path: |
             bugtool-*.tar.gz
-            test_results-*.tar.gz
+            untrusted/test_results-*.tar.gz
 
       - name: Run common post steps
         if: ${{ always() }}
