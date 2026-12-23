@@ -458,7 +458,7 @@ func kernelBuildLoadKey(r verifierComplexityRecord) string {
 }
 
 func loadRecords(path string) (map[string]verifierComplexityRecord, error) {
-	var records []verifierComplexityRecord
+	var records []json.RawMessage
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -470,9 +470,30 @@ func loadRecords(path string) (map[string]verifierComplexityRecord, error) {
 	if err != nil {
 		return nil, err
 	}
+	if len(records) == 0 {
+		return nil, fmt.Errorf("%s: no records", path)
+	}
 
 	recordMap := make(map[string]verifierComplexityRecord)
-	for _, record := range records {
+	for i, raw := range records {
+		var keys map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &keys); err != nil {
+			return nil, err
+		}
+		// The input may come from another revision of the loader test. A renamed
+		// key would otherwise decode as zero and pass the limit checks.
+		// Rename a key in two steps: accept both names first, then require only
+		// the new one once the base branch emits it.
+		for _, key := range []string{"kernel", "collection", "build", "load", "program", "insns_processed", "stack_depth", "map_count"} {
+			if _, ok := keys[key]; !ok {
+				return nil, fmt.Errorf("%s: record %d has no %q", path, i, key)
+			}
+		}
+
+		var record verifierComplexityRecord
+		if err := json.Unmarshal(raw, &record); err != nil {
+			return nil, err
+		}
 		recordMap[recordKey(record)] = record
 	}
 	return recordMap, nil
