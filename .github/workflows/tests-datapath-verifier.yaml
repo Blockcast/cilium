@@ -260,6 +260,14 @@ jobs:
         path: ./artifacts
         pattern: datapath-verifier_*
 
+    # jq -s 'add' drops a null or empty result, which would leave that kernel unchecked.
+    - name: Check per-kernel results
+      run: |
+        for f in ./artifacts/*/verifier-complexity-*.json; do
+          jq -es 'length == 1 and (.[0] | type == "array" and length > 0)' "$f" > /dev/null ||
+            { echo "::error::no verifier records in $f"; exit 1; }
+        done
+
     - name: Merge verifier-complexity-base.json
       run: |
         cat ./artifacts/*/verifier-complexity-base.json | jq -s 'add' > ./artifacts/verifier-complexity-base.json
