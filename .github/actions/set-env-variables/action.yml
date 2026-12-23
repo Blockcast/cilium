@@ -23,7 +23,9 @@ runs:
         CILIUM_CLI_VERSION=""
         echo "CILIUM_CLI_VERSION=$CILIUM_CLI_VERSION" >> $GITHUB_ENV
         echo "CILIUM_CLI_IMAGE_REPO=${REGISTRY_DEV}/cilium/cilium-cli-ci" >> $GITHUB_ENV
-        echo "CILIUM_CLI_SKIP_BUILD=true" >> $GITHUB_ENV
+        # No cilium-cli-ci image is published for this fork's SHAs, so build from the checkout.
+        # The CLI action builds the last */cilium-cli it finds, even one from a sparse PR checkout: every CLI step pins local-path.
+        echo "CILIUM_CLI_SKIP_BUILD=false" >> $GITHUB_ENV
 
         # Use TESTOWNERS file if it exists, otherwise fall back to CODEOWNERS only
         CILIUM_CLI_CODE_OWNERS_PATHS="CODEOWNERS"
