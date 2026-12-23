@@ -355,8 +355,12 @@ jobs:
           persist-credentials: false
           path: untrusted
 
-      - name: Remove symlinks that leave the PR checkout
-        uses: ./.github/actions/remove-escaping-symlinks
+      # PR code can commit a symlink, or create one from a VM that mounts untrusted/. No step needs one,
+      # so delete them all: a check that resolves a link can disagree with the step that later follows it.
+      # shortcut: a VM process still running can recreate one afterwards; stop the VM before host steps to close that.
+      - name: Remove symlinks from the PR checkout
+        shell: bash
+        run: sudo find untrusted ! -type d ! -type f -delete
 
       - name: Install cilium-cli
         uses: cilium/cilium-cli@e391e739db83a8b888ecf18786af6853c51a0c58 # v0.19.5
@@ -421,8 +425,9 @@ jobs:
             git config --add safe.directory /cilium
 
       # kind.sh above is PR code with write access to untrusted/.
-      - name: Remove symlinks that leave the PR checkout
-        uses: ./.github/actions/remove-escaping-symlinks
+      - name: Remove symlinks from the PR checkout
+        shell: bash
+        run: sudo find untrusted ! -type d ! -type f -delete
 
       # Load Ginkgo build from GitHub
       - name: Load ${{ matrix.name }} Ginkgo build from GitHub
@@ -543,12 +548,14 @@ jobs:
             tar -zcf "test_results-${{ env.job_name }}.tar.gz" /host/test/test_results
 
       # The tests above are PR code with write access to untrusted/.
-      - name: Remove symlinks that leave the PR checkout
+      - name: Remove symlinks from the PR checkout
+        id: remove-symlinks
         if: ${{ always() && steps.run-tests.outcome != 'skipped' }}
-        uses: ./.github/actions/remove-escaping-symlinks
+        shell: bash
+        run: sudo find untrusted ! -type d ! -type f -delete
 
       - name: Fetch tested features
-        if: ${{ always() && steps.run-tests.outcome != 'skipped' }}
+        if: ${{ always() && steps.remove-symlinks.outcome == 'success' }}
         shell: bash
         run: |
           cd untrusted
@@ -570,7 +577,7 @@ jobs:
           done
 
       - name: Fetch JUnits
-        if: ${{ always() && steps.run-tests.outcome != 'skipped' }}
+        if: ${{ always() && steps.remove-symlinks.outcome == 'success' }}
         shell: bash
         run: |
           mkdir -p cilium-junits
