@@ -489,6 +489,7 @@ jobs:
       # The VM writes here as root, so the runner's own temp cleanup cannot remove it.
       - name: Remove the VM directory
         if: ${{ always() && steps.lvh-kind.outputs.vm_host_dir != '' }}
+        continue-on-error: true # best-effort: the VM may still write while this runs
         shell: bash
         env:
           VM_DIR: ${{ steps.lvh-kind.outputs.vm_host_dir }}
