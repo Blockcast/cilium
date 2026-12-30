@@ -22,6 +22,10 @@ inputs:
     required: false
     description: "Whether to SSH into LVH"
     default: 'false'
+  working-directory:
+    required: false
+    description: 'Where to write the generated files; with lvh, the host directory mounted at /host'
+    default: '.'
 outputs:
   external_target_name:
     description: "Domain name of the first external target"
@@ -34,8 +38,9 @@ runs:
   steps:
     - id: add_targets
       shell: bash
+      working-directory: ${{ inputs.working-directory }}
       run: |
-        bash ./.github/actions/kind-external-targets/action.sh \
+        bash "$GITHUB_ACTION_PATH/action.sh" \
           ${{ inputs.lvh }} \
           ${{ inputs.kind_network }} \
           ${{ inputs.ipv4_external_target }} \
