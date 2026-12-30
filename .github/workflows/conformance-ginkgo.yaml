@@ -400,7 +400,7 @@ jobs:
           install-dependencies: true
           image-version: ${{ matrix.kernel }}
           images-folder-parent: "/tmp"
-          host-mount: untrusted/
+          host-mount: ${{ github.workspace }}/untrusted
           cpu: 4
           mem: 12G
           # renovate: datasource=github-tags depName=cilium/little-vm-helper
@@ -554,9 +554,11 @@ jobs:
         id: stop-vm
         if: ${{ always() && steps.provision-vh-vms.outcome == 'success' }}
         shell: bash
+        env:
+          WORKSPACE: ${{ github.workspace }}
         run: |
           # [/] keeps the pattern from matching the sudo process that carries it.
-          vm='id=host_id,path=untrusted[/],'
+          vm="id=host_id,path=${WORKSPACE}/untrusted[,]"
           # Not `|| ! pgrep`: bash -e ignores a failing `!` command.
           sudo pkill -KILL -f "$vm" || if pgrep qemu-system; then exit 1; fi
           for _ in {1..30}; do pgrep -f "$vm" >/dev/null || break; sleep 1; done

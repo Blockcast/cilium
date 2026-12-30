@@ -261,7 +261,8 @@ jobs:
           sudo pkill -KILL -f "$vm" || if pgrep qemu-system; then exit 1; fi
           for _ in {1..30}; do pgrep -f "$vm" >/dev/null || break; sleep 1; done
           if pgrep -f "$vm"; then exit 1; fi
-          sudo find "$VM_DIR/datapath-verifier" ! -type d ! -type f -delete
+          # The directory exists only if the VM got as far as creating it.
+          if [ -d "$VM_DIR/datapath-verifier" ]; then sudo find "$VM_DIR/datapath-verifier" ! -type d ! -type f -delete; fi
 
       - name: Upload artifacts
         if: ${{ always() && steps.stop-vm.outcome == 'success' }}

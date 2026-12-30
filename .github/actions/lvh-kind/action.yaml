@@ -23,6 +23,9 @@ inputs:
     description: 'Test name'
 
 outputs:
+  vm_host_dir:
+    description: "Per-run directory mounted into the VM; the caller removes it with sudo, as the VM writes it as root"
+    value: ${{ steps.vm_host.outputs.dir }}
   external_target_name:
     description: "Domain name of the first external target"
     value: ${{ steps.external_targets.outputs.external_target_name }}
