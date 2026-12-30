@@ -46,6 +46,7 @@ jobs:
           ci-version: ${{ inputs.SHA || github.sha }}
           repository: ${{ env.CILIUM_CLI_RELEASE_REPO }}
           release-version: ${{ env.CILIUM_CLI_VERSION }}
+          local-path: ./cilium-cli
 
       - name: Generate Features Summary
         env:

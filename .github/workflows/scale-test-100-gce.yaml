@@ -187,6 +187,12 @@ jobs:
           sparse-checkout: |
             install/kubernetes/cilium
 
+      # helm follows symlinks in a chart, so a committed one can pull a runner file into the release.
+      - name: Remove symlinks from the PR checkout
+        if: ${{ steps.vars.outputs.version == '' }}
+        shell: bash
+        run: sudo find untrusted ! -type d ! -type f -delete
+
       - name: Wait for images
         if: ${{ steps.vars.outputs.version == '' }} # We don't need to wait for images if it's released version
         uses: ./.github/actions/wait-for-images
@@ -285,6 +291,7 @@ jobs:
           image-tag: ${{ inputs.SHA || github.sha }}
           repository: ${{ env.CILIUM_CLI_RELEASE_REPO }}
           release-version: ${{ env.CILIUM_CLI_VERSION }}
+          local-path: ./cilium-cli
 
       - name: Display version info of installed tools
         run: |

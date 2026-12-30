@@ -201,6 +201,11 @@ jobs:
             install/kubernetes/cilium
             examples
 
+      # helm follows symlinks in a chart, so a committed one can pull a runner file into the release.
+      - name: Remove symlinks from the PR checkout
+        shell: bash
+        run: sudo find untrusted ! -type d ! -type f -delete
+
       - name: Create kind cluster
         uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1.14.0
         with:
@@ -226,6 +231,7 @@ jobs:
           image-tag: ${{ steps.vars.outputs.sha }}
           repository: ${{ env.CILIUM_CLI_RELEASE_REPO }}
           release-version: ${{ env.CILIUM_CLI_VERSION }}
+          local-path: ./cilium-cli
 
       - name: Checkout ingress-controller-conformance
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2

@@ -132,6 +132,11 @@ jobs:
             install/kubernetes/cilium
             examples
 
+      # helm follows symlinks in a chart, so a committed one can pull a runner file into the release.
+      - name: Remove symlinks from the PR checkout
+        shell: bash
+        run: sudo find untrusted ! -type d ! -type f -delete
+
       # Build hubble CLI before setting up the cluster and waiting on images to
       # save time on failures.
       - name: Setup go
@@ -185,6 +190,7 @@ jobs:
           image-tag: ${{ steps.vars.outputs.sha }}
           repository: ${{ env.CILIUM_CLI_RELEASE_REPO }}
           release-version: ${{ env.CILIUM_CLI_VERSION }}
+          local-path: ./cilium-cli
 
       - name: Install Cilium
         id: install-cilium

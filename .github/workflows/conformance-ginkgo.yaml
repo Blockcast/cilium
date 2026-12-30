@@ -353,29 +353,34 @@ jobs:
         with:
           ref: ${{ inputs.SHA || github.sha }}
           persist-credentials: false
-          path: untrusted
+          path: untrusted-checkout
+
+      # checkout's post step runs git on the host in the path it checked out to. The VM mounts untrusted/
+      # and could set core.fsmonitor in its .git/config, so move the checkout away from that path.
+      # PR code can also commit a symlink, or create one from the VM. No step needs one, so delete them all:
+      # a check that resolves a link can disagree with the step that later follows it.
+      - name: Move the PR checkout and remove its symlinks
+        shell: bash
+        run: |
+          mv -T untrusted-checkout untrusted
+          sudo find untrusted ! -type d ! -type f -delete
 
       - name: Install cilium-cli
         uses: cilium/cilium-cli@e391e739db83a8b888ecf18786af6853c51a0c58 # v0.19.5
         with:
           skip-build: ${{ env.CILIUM_CLI_SKIP_BUILD }}
+          # Never build from ./untrusted.
+          local-path: ./cilium-cli
           image-repo: ${{ env.CILIUM_CLI_IMAGE_REPO }}
           image-tag: ${{ needs.setup-vars.outputs.SHA }}
           repository: ${{ env.CILIUM_CLI_RELEASE_REPO }}
           release-version: ${{ env.CILIUM_CLI_VERSION }}
 
-      - name: Copy cilium-cli from CI docker image
-        if: ${{ env.CILIUM_CLI_VERSION == '' }}
+      - name: Copy cilium-cli for the VM
         shell: bash
         run: |
-          cid=$(docker create ${{ env.CILIUM_CLI_IMAGE_REPO }}:${{ needs.setup-vars.outputs.SHA }} ls)
-          docker cp $cid:/usr/local/bin/cilium "untrusted/cilium-cli-bin"
-          docker rm $cid
-
-      - name: Copy cilium-cli from released binary
-        if: ${{ env.CILIUM_CLI_VERSION != '' }}
-        shell: bash
-        run: |
+          # The checkout can commit a symlink here; cp would follow it.
+          rm -f untrusted/cilium-cli-bin
           cp /usr/local/bin/cilium "untrusted/cilium-cli-bin"
 
       - name: Install helm
@@ -404,23 +409,6 @@ jobs:
             git config --global --add safe.directory /host
             mv /host/helm /usr/bin
             cp /host/cilium-cli-bin /usr/bin/cilium-cli
-
-      - name: Provision kind
-        timeout-minutes: 5
-        uses: cilium/little-vm-helper@5ae749011735fd77f30f38add52f1a53a5568671 # v0.0.30
-        with:
-          provision: 'false'
-          cmd: |
-            cd /host/
-            if [[ "${{ matrix.kernel-type }}" == latest ]]; then
-              ./contrib/scripts/kind.sh "" 2 "" "${{ matrix.kube-image }}" "none" "${{ matrix.ip-family }}"
-              kubectl label node kind-worker2 cilium.io/ci-node=kind-worker2
-              # Avoid re-labeling this node by setting "node-role.kubernetes.io/controlplane"
-              kubectl label node kind-worker2 node-role.kubernetes.io/controlplane=
-            else
-              ./contrib/scripts/kind.sh "" 1 "" "${{ matrix.kube-image }}" "iptables" "${{ matrix.ip-family }}"
-            fi
-            git config --add safe.directory /cilium
 
       # Load Ginkgo build from GitHub
       - name: Load ${{ matrix.name }} Ginkgo build from GitHub
@@ -469,6 +457,25 @@ jobs:
         run: |
           cd untrusted/test/
           tar -xf /tmp/.ginkgo-build/test.tgz
+
+      # kind.sh is PR code with write access to untrusted/, so no host step may use untrusted/ between
+      # here and "Stop the VM".
+      - name: Provision kind
+        timeout-minutes: 5
+        uses: cilium/little-vm-helper@5ae749011735fd77f30f38add52f1a53a5568671 # v0.0.30
+        with:
+          provision: 'false'
+          cmd: |
+            cd /host/
+            if [[ "${{ matrix.kernel-type }}" == latest ]]; then
+              ./contrib/scripts/kind.sh "" 2 "" "${{ matrix.kube-image }}" "none" "${{ matrix.ip-family }}"
+              kubectl label node kind-worker2 cilium.io/ci-node=kind-worker2
+              # Avoid re-labeling this node by setting "node-role.kubernetes.io/controlplane"
+              kubectl label node kind-worker2 node-role.kubernetes.io/controlplane=
+            else
+              ./contrib/scripts/kind.sh "" 1 "" "${{ matrix.kube-image }}" "iptables" "${{ matrix.ip-family }}"
+            fi
+            git config --add safe.directory /cilium
 
       - name: Run tests
         id: run-tests
@@ -540,30 +547,48 @@ jobs:
             kubectl get pods --all-namespaces -o wide
             tar -zcf "test_results-${{ env.job_name }}.tar.gz" /host/test/test_results
 
+      # Nothing below needs the VM. Kill it first, or a process in it can recreate a link after the
+      # cleanup. A miss is fine only if no QEMU is left (the VM already exited); otherwise fail, which
+      # skips the reads of untrusted/.
+      - name: Stop the VM and remove symlinks from the PR checkout
+        id: stop-vm
+        if: ${{ always() && steps.provision-vh-vms.outcome == 'success' }}
+        shell: bash
+        run: |
+          # [/] keeps the pattern from matching the sudo process that carries it.
+          vm='id=host_id,path=untrusted[/],'
+          # Not `|| ! pgrep`: bash -e ignores a failing `!` command.
+          sudo pkill -KILL -f "$vm" || if pgrep qemu-system; then exit 1; fi
+          for _ in {1..30}; do pgrep -f "$vm" >/dev/null || break; sleep 1; done
+          if pgrep -f "$vm"; then exit 1; fi
+          sudo find untrusted ! -type d ! -type f -delete
+
       - name: Fetch tested features
-        if: ${{ always() && steps.run-tests.outcome != 'skipped' }}
+        if: ${{ always() && steps.run-tests.outcome != 'skipped' && steps.stop-vm.outcome == 'success' }}
         shell: bash
         run: |
           cd untrusted
           sudo chown $USER:$USER -R ./test
-          find . -type f -iname 'feature-status-*.json' | while IFS= read -r file; do
+          # NUL-delimited: a newline in a PR directory name must not yield a path outside untrusted/.
+          find . -type f -iname 'feature-status-*.json' -print0 | while IFS= read -r -d '' file; do
             basename_file=$(basename "$file")
             suffix="${basename_file#feature-status-}"
             new_filename="features-tested-${{ env.job_name }}-${suffix}"
-            # Truncate filename to 250 characters max
+            # Truncate filename to 250 characters max, keeping the .json the upload glob matches
             if [ ${#new_filename} -gt 250 ]; then
-              new_filename="${new_filename:0:250}"
+              new_filename="${new_filename:0:245}.json"
             fi
             # Check if file already exists and fail if it does
-            if [ -f "./${new_filename}" ]; then
-              echo "Error: File ./${new_filename} already exists. Aborting to prevent overwrite."
+            if [ -f "../${new_filename}" ]; then
+              echo "Error: File ../${new_filename} already exists. Aborting to prevent overwrite."
               exit 1
             fi
-            mv "$file" "./${new_filename}"
+            # Uploaded from the workspace root by post-logic.
+            mv "$file" "../${new_filename}"
           done
 
       - name: Fetch JUnits
-        if: ${{ always() && steps.run-tests.outcome != 'skipped' }}
+        if: ${{ always() && steps.run-tests.outcome != 'skipped' && steps.stop-vm.outcome == 'success' }}
         shell: bash
         run: |
           mkdir -p cilium-junits
@@ -572,13 +597,14 @@ jobs:
           for filename in *.xml; do cp "${filename}" "../../cilium-junits/${junit_filename}"; done;
 
       - name: Upload artifacts
-        if: ${{ !success() }}
+        # upload-artifact follows symlinks, so only read untrusted/ after the cleanup.
+        if: ${{ !success() && steps.stop-vm.outcome == 'success' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: cilium-sysdumps-bugtool-${{ matrix.k8s-version }}-${{matrix.focus}}
           path: |
             bugtool-*.tar.gz
-            test_results-*.tar.gz
+            untrusted/test_results-*.tar.gz
 
       - name: Run common post steps
         if: ${{ always() }}

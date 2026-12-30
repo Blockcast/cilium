@@ -314,6 +314,7 @@ jobs:
           image-tag: ${{ steps.vars.outputs.sha }}
           repository: ${{ env.CILIUM_CLI_RELEASE_REPO }}
           release-version: ${{ env.CILIUM_CLI_VERSION }}
+          local-path: ./cilium-cli
 
       # Warning: since this is a privileged workflow, subsequent workflow job
       # steps must take care not to execute untrusted code.
@@ -326,6 +327,12 @@ jobs:
           path: untrusted
           sparse-checkout: |
             install/kubernetes/cilium
+
+      # helm follows symlinks in a chart, so a committed one can pull a runner file into the release.
+      - name: Remove symlinks from the PR checkout
+        if: ${{ steps.cilium-config.outputs.skip != 'true' }}
+        shell: bash
+        run: sudo find untrusted ! -type d ! -type f -delete
 
       - name: Install Cilium
         if: ${{ steps.cilium-config.outputs.skip != 'true' }}

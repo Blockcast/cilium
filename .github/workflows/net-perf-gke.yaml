@@ -288,6 +288,7 @@ jobs:
           repository: ${{ env.CILIUM_CLI_RELEASE_REPO }}
           release-version: ${{ env.CILIUM_CLI_VERSION }}
           kubeconfig: ${{ steps.gen-kubeconfig.outputs.kubeconfig_path }}
+          local-path: ./cilium-cli
 
       - name: Create custom IPsec secret
         if: ${{ matrix.encryption == 'ipsec' }}
