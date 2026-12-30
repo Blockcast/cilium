@@ -251,7 +251,7 @@ jobs:
       # cleanup. A miss is fine only if no QEMU is left; otherwise fail, which skips the host reads.
       - name: Stop the VM and remove symlinks from its output
         id: stop-vm
-        if: ${{ always() && steps.provision-vm.outcome == 'success' }}
+        if: ${{ always() && steps.provision-vm.outcome != 'skipped' }}
         shell: bash
         env:
           VM_DIR: ${{ steps.vm-host.outputs.dir }}
@@ -262,7 +262,7 @@ jobs:
           for _ in {1..30}; do pgrep -f "$vm" >/dev/null || break; sleep 1; done
           if pgrep -f "$vm"; then exit 1; fi
           # The directory exists only if the VM got as far as creating it.
-          if [ -d "$VM_DIR/datapath-verifier" ]; then sudo find "$VM_DIR/datapath-verifier" ! -type d ! -type f -delete; fi
+          p="$VM_DIR/datapath-verifier"; if [ -e "$p" ] || [ -L "$p" ]; then sudo find "$p" ! -type d ! -type f -delete; fi
 
       - name: Upload artifacts
         if: ${{ always() && steps.stop-vm.outcome == 'success' }}
