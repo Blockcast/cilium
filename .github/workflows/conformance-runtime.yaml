@@ -338,7 +338,7 @@ jobs:
           sudo pkill -KILL -f "$vm" || if pgrep qemu-system; then exit 1; fi
           for _ in {1..30}; do pgrep -f "$vm" >/dev/null || break; sleep 1; done
           if pgrep -f "$vm"; then exit 1; fi
-          sudo find "$VM_DIR/test" ! -type d ! -type f -delete
+          [ ! -d "$VM_DIR/test" ] || sudo find "$VM_DIR/test" ! -type d ! -type f -delete
 
       - name: Move Go cache to local directories
         if: ${{ github.event_name != 'workflow_dispatch' && steps.go-cache.outputs.cache-hit != 'true' && matrix.focus == 'privileged' }}
