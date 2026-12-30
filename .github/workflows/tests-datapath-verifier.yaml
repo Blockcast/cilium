@@ -262,7 +262,7 @@ jobs:
           for _ in {1..30}; do pgrep -f "$vm" >/dev/null || break; sleep 1; done
           if pgrep -f "$vm"; then exit 1; fi
           # The directory exists only if the VM got as far as creating it.
-          p="$VM_DIR/datapath-verifier"; if [ -e "$p" ] || [ -L "$p" ]; then sudo find "$p" ! -type d ! -type f -delete; fi
+          p="$VM_DIR/datapath-verifier"; if sudo test -e "$p" || sudo test -L "$p"; then sudo find "$p" ! -type d ! -type f -delete; fi
 
       - name: Upload artifacts
         if: ${{ always() && steps.stop-vm.outcome == 'success' }}
