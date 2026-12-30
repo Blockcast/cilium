@@ -328,7 +328,7 @@ jobs:
       # cleanup. A miss is fine only if no QEMU is left; otherwise fail, which skips the host reads.
       - name: Stop the VM and remove symlinks from its output
         id: stop-vm
-        if: ${{ always() && steps.provision-vm.outcome == 'success' }}
+        if: ${{ always() && steps.provision-vm.outcome != 'skipped' }}
         shell: bash
         env:
           VM_DIR: ${{ steps.vm-host.outputs.dir }}
@@ -338,7 +338,7 @@ jobs:
           sudo pkill -KILL -f "$vm" || if pgrep qemu-system; then exit 1; fi
           for _ in {1..30}; do pgrep -f "$vm" >/dev/null || break; sleep 1; done
           if pgrep -f "$vm"; then exit 1; fi
-          [ ! -d "$VM_DIR/test" ] || sudo find "$VM_DIR/test" ! -type d ! -type f -delete
+          p="$VM_DIR/test"; if sudo test -e "$p" || sudo test -L "$p"; then sudo find "$p" ! -type d ! -type f -delete; fi
 
       - name: Move Go cache to local directories
         if: ${{ github.event_name != 'workflow_dispatch' && steps.go-cache.outputs.cache-hit != 'true' && matrix.focus == 'privileged' }}
