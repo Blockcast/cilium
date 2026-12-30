@@ -147,6 +147,18 @@ jobs:
           persist-credentials: false
           path: ./pull
 
+      # The VM runs PR code with write access to its mount, so keep that away from the workspace:
+      # post steps run git in the checkouts, and uploads follow symlinks.
+      - name: Move the checkouts out of the workspace
+        id: vm-host
+        shell: bash
+        run: |
+          dir="$(mktemp -d "$RUNNER_TEMP/vm-host.XXXXXX")"
+          chmod 755 "$dir"
+          mv base "$dir"
+          if [ -d pull ]; then mv pull "$dir"; fi
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+
       - name: Resolve full kernel version
         id: kernel-version
         run: |
@@ -169,12 +181,13 @@ jobs:
           echo "full=${FULL_KERNEL}" >> $GITHUB_OUTPUT
 
       - name: Provision LVH VMs
+        id: provision-vm
         uses: cilium/little-vm-helper@5ae749011735fd77f30f38add52f1a53a5568671 # v0.0.30
         with:
           test-name: datapath-bpf-complexity
           image: 'complexity-test'
           image-version: ${{ steps.kernel-version.outputs.full }}
-          host-mount: ./
+          host-mount: ${{ steps.vm-host.outputs.dir }}
           images-folder-parent: "/tmp"
           cpu: 4
           # renovate: datasource=github-tags depName=cilium/little-vm-helper
@@ -234,13 +247,37 @@ jobs:
             CGO_ENABLED=0 PRIVILEGED_TESTS=true go${{ env.go-version }} test -v -timeout=25m ./pkg/datapath/loader -run "TestPrivilegedVerifier" --cilium-base-path /host/pull --kernel-version ${{ matrix.ci-kernel }} --kernel-name ${{ matrix.kernel-name }} --result-dir /host/datapath-verifier
             mv /host/datapath-verifier/verifier-complexity.json /host/datapath-verifier/verifier-complexity-pull.json
 
+      # Nothing below needs the VM. Kill it first, or a process in it can recreate a link after the
+      # cleanup. A miss is fine only if no QEMU is left; otherwise fail, which skips the host reads.
+      - name: Stop the VM and remove symlinks from its output
+        id: stop-vm
+        if: ${{ always() && steps.provision-vm.outcome == 'success' }}
+        shell: bash
+        env:
+          VM_DIR: ${{ steps.vm-host.outputs.dir }}
+        run: |
+          # [,] keeps the pattern from matching the sudo process that carries it.
+          vm="id=host_id,path=${VM_DIR}[,]"
+          sudo pkill -KILL -f "$vm" || if pgrep qemu-system; then exit 1; fi
+          for _ in {1..30}; do pgrep -f "$vm" >/dev/null || break; sleep 1; done
+          if pgrep -f "$vm"; then exit 1; fi
+          sudo find "$VM_DIR/datapath-verifier" ! -type d ! -type f -delete
+
       - name: Upload artifacts
-        if: ${{ always() }}
+        if: ${{ always() && steps.stop-vm.outcome == 'success' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: datapath-verifier_${{ matrix.kernel }}
-          path: datapath-verifier
+          path: ${{ steps.vm-host.outputs.dir }}/datapath-verifier
           retention-days: 5
+
+      # The VM writes here as root, so the runner's own temp cleanup cannot remove it.
+      - name: Remove the VM directory
+        if: ${{ always() }}
+        shell: bash
+        env:
+          VM_DIR: ${{ steps.vm-host.outputs.dir }}
+        run: sudo rm -rf -- "$VM_DIR"
 
   merge-and-diff:
     name: Merge & Diff
